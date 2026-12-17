@@ -14,8 +14,8 @@ header h1{font-size:19px;color:var(--g2);flex:1;min-width:150px}
 .tag{font:600 12px Cinzel,serif;letter-spacing:.1em;border:1px solid var(--g);color:var(--g2);border-radius:99px;padding:3px 10px}
 .tag.m{border-color:var(--mu);color:var(--mu)}
 main{max-width:1000px;margin:0 auto;padding:16px}
-nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:#0a0f1fee;border-top:1px solid #c9a24a66;padding-bottom:env(safe-area-inset-bottom,0px);z-index:5}
-nav button{flex:1;background:none;border:0;padding:13px 4px;font:600 13px Cinzel,serif;letter-spacing:.08em;color:var(--mu);cursor:pointer}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;overflow-x:auto;background:#0a0f1fee;border-top:1px solid #c9a24a66;padding-bottom:env(safe-area-inset-bottom,0px);z-index:5}
+nav button{flex:1 0 auto;min-width:74px;background:none;border:0;padding:13px 10px;font:600 13px Cinzel,serif;letter-spacing:.08em;color:var(--mu);cursor:pointer}
 nav button.on{color:var(--g2);box-shadow:inset 0 3px 0 var(--g)}
 .card{background:var(--cd);border:1px solid #c9a24a33;border-radius:14px;padding:14px 16px;margin-bottom:14px}
 .card h2{font-size:15px;color:var(--g2);margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid #c9a24a44}
@@ -41,6 +41,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--g);outline-offse
 .hb{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px}
 .cz{font:700 20px Cinzel,serif;color:var(--g2)}
 .chip{background:var(--cd2);border:1px solid #c9a24a66;border-radius:99px;padding:4px 12px;margin:3px 4px 3px 0;cursor:pointer;font-size:16px}.chip.on{background:linear-gradient(#d9b45a,#b8912f);color:#1a1405;font-weight:600}
+details{background:#0c122488;border:1px solid #c9a24a33;border-radius:10px;padding:8px 14px;margin:8px 0}summary{cursor:pointer;font:600 15px Cinzel,serif;letter-spacing:.05em;color:var(--g2);padding:4px 0}details p,details li{margin:6px 0}details ol,details ul{padding-left:22px;margin:6px 0}
 .mu{color:var(--mu)}.err{color:var(--rd)}.hero{text-align:center;padding:30px 10px 10px}.hero h1{font-size:30px;color:var(--g2)}.hero p{font-style:italic;color:var(--mu);margin:8px 0 0}
 </style></head><body><div id="app"></div>
 <script type="module">
@@ -55,7 +56,7 @@ const NV={0:'—',2:'Adepto — 2d12',3:'Especialista — 3d12',4:'Mestre — 4d
 const nd=(f,h)=>{const v=(f.hab||{})[h]||0;return v>=2?v:1};
 function rd(n){const d=Array.from({length:n},()=>1+Math.random()*12|0);return{d,k:d.includes(12)?12:d.includes(1)?1:Math.max(...d)}}
 const rid=(n=6)=>Array.from({length:n},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.random()*32|0]).join('');
-let DB=1,uid=localStorage.cn_uid||(localStorage.cn_uid=rid(10)),S={tab:'mesa',mesa:null,fichas:[],log:[],code:'',nome:'',err:'',roll:{a:'esp',h:'',m:'',dt:''},subs:[]};
+let DB=1,uid=localStorage.cn_uid||(localStorage.cn_uid=rid(10)),S={tab:localStorage.cn_seen?'mesa':'inicio',nota:'',invF:'',nit:{n:'',q:1,d:''},mesa:null,fichas:[],log:[],code:'',nome:'',err:'',roll:{a:'esp',h:'',m:'',dt:''},subs:[]};
 /* ---- armazenamento: Firebase Firestore ---- */
 const cfgOk=!String(FIREBASE.apiKey).startsWith('COLE');let db=null;if(cfgOk)db=getFirestore(initializeApp(FIREBASE));
 const sub=(c,cb,n)=>onSnapshot(n?query(collection(db,c),orderBy('t','desc'),limit(n)):collection(db,c),s=>cb(s.docs.map(d=>({id:d.id,...d.data()}))),()=>cb([]));
@@ -89,13 +90,14 @@ function rolar(){const f=myF(),r=S.roll,a=f&&r.a?f.attr[r.a]||0:0,n=f&&r.h!==''?
  addLog(`${f?f.nome:'Cronista'} rolou ${lbl}: ${n}d12 [${q.d.join(', ')}] → conta ${d}${a?' + '+a:''}${m?(m>0?' + ':' − ')+Math.abs(m):''} = ${tot}${dt!=null?' (DT '+dt+')':''}${res?' — '+res:''}`,'roll',c)}
 /* ---- fluxo ---- */
 function enter(code,create,mesaNome){S.subs.forEach(u=>u&&u());S.subs=[];S.code=code;S.mesa=null;let first=true;
- const go=()=>{localStorage.cn_s=JSON.stringify({nome:S.nome,code});S.subs.push(
+ const go=()=>{localStorage.cn_s=JSON.stringify({nome:S.nome,code});localStorage.cn_seen=1;S.subs.push(
   subDoc(P(code),m=>{if(first){first=false;if(!m){S.err='Mesa não encontrada.';S.code='';S.subs.forEach(u=>u&&u());S.subs=[];return render()}}S.mesa=m;render()}),
   sub(P(code)+'/fichas',a=>{S.fichas=a;render()}),
   sub(P(code)+'/log',a=>{S.log=a.sort((x,y)=>y.t-x.t);render()},80),
+  subDoc(P(code)+'/notas/'+uid,d=>{if(!S.ntDirty)S.nota=d?d.t||'':'';render()}),
   sub(P(code)+'/npcs',a=>{S.npcs=a.map(n=>({id:n.id,npc:true,nome:n.n,attr:{des:n.des||0,fis:n.fis||0,esp:0,pre:0,von:0},hab:{Combate:n.cb||0},vida:n.vida,vmax:n.vmax,foco:0,iv:n.iv,eq:{}}));render()}))};
  if(create)Promise.resolve(put(P(code),{nome:mesaNome||'Mesa sem nome',gm:uid,sessoes:[],criado:Date.now()})).then(go);else go()}
-function sair(){S.subs.forEach(u=>u&&u());S.subs=[];S.code='';S.mesa=null;S.fichas=[];S.log=[];S.npcs=[];delete localStorage.cn_s;render()}
+function sair(){S.subs.forEach(u=>u&&u());S.subs=[];S.code='';S.mesa=null;S.fichas=[];S.log=[];S.npcs=[];S.nota='';delete localStorage.cn_s;render()}
 /* ---- telas ---- */
 function entrada(){let n=h('input',{value:S.nome,placeholder:'Seu nome',maxlength:30}),c=h('input',{placeholder:'Código da mesa (5 letras)',maxlength:8}),mn=h('input',{placeholder:'Nome da nova mesa',maxlength:40});
  const nm=()=>{S.nome=n.value.trim();if(!S.nome){S.err='Diga seu nome primeiro.';render();return false}return true};
@@ -189,11 +191,47 @@ function sessoes(){const ss=(S.mesa.sessoes||[]).slice().sort((a,b)=>(a.d||'')>(
  const save=a=>patch(P(S.code),{sessoes:a});
  return h('div',{class:'grid g3'},h('div',{},h('div',{class:'card'},h('h2',{},'Sessões'),ss.length?ss.map(s=>h('div',{class:'ent'},h('b',{},s.t),h('small',{},s.d?new Date(s.d).toLocaleString('pt-BR',{dateStyle:'full',timeStyle:'short'}):'Sem data'),s.n&&h('div',{},s.n),gm()&&h('button',{class:'btn s sm',style:'margin-top:6px',onclick:()=>save((S.mesa.sessoes||[]).filter(x=>x.id!=s.id))},'Remover'))):h('p',{class:'mu'},'Nenhuma sessão marcada.'))),
   gm()&&h('div',{class:'card'},h('h2',{},'Marcar nova sessão'),t,h('label',{},'Data e hora'),d,h('label',{},'Notas'),n,h('div',{style:'margin-top:12px'},h('button',{class:'btn',onclick:()=>{if(t.value.trim())save([...(S.mesa.sessoes||[]),{id:rid(),t:t.value.trim(),d:d.value,n:n.value.trim()}])}},'Adicionar'))))}
-function app(){const T=[['mesa','Mesa'],['ficha','Ficha'],['jog','Jogadores'],['cb','Combate'],['ses','Sessões']];
- const body=S.tab=='mesa'?h('div',{class:'grid g2'},rolador(),registro()):S.tab=='ficha'?ficha():S.tab=='cb'?(gm()?combateGM():combateP()):S.tab=='jog'?h('div',{class:'grid g3'},S.fichas.length?S.fichas.map(cartao):h('p',{class:'mu'},'Ainda não há personagens na mesa.')):sessoes();
+
+function salvaNota(){S.ntDirty=true;const st=document.getElementById('ntst');if(st)st.textContent='Salvando…';clearTimeout(S.ntT);
+ S.ntT=setTimeout(()=>{put(P(S.code)+'/notas/'+uid,{t:S.nota,ed:Date.now()});S.ntDirty=false;const e=document.getElementById('ntst');if(e)e.textContent='Salvo'},700)}
+function insNota(t){S.nota+=(S.nota&&!S.nota.endsWith('\n')?'\n':'')+t;salvaNota();render()}
+function notas(){const ta=h('textarea',{rows:16,'data-keep':1,placeholder:'Anote aqui o que você quer lembrar: nomes, pistas, lugares, promessas, dívidas…',oninput:e=>{S.nota=e.target.value;salvaNota()},onblur:()=>setTimeout(render,50)},S.nota);
+ const q=[['+ NPC','▸ NPC: '],['+ Pista','▸ Pista: '],['+ Lugar','▸ Lugar: '],['+ Pendência','▸ A fazer: '],['+ Sessão','— Sessão de '+new Date().toLocaleDateString('pt-BR')+' —']];
+ return h('div',{class:'card'},h('h2',{},'Minhas anotações'),h('p',{class:'mu',style:'font-size:15px;margin:0 0 8px'},'Só você vê estas notas. Elas salvam sozinhas e ficam guardadas na mesa.'),
+  h('div',{style:'margin-bottom:8px'},q.map(([l,t])=>h('button',{class:'chip',onclick:()=>insNota(t)},l))),ta,h('p',{class:'mu',id:'ntst',style:'font-size:14px;margin:6px 0 0'},'Salvo'))}
+const MO=[['gusa','Gusa'],['ocre','Ocre'],['iota','Iota'],['talento','Talento'],['marco','Marco']];
+function inventario(){const gmv=gm(),fl=S.fichas;const f=gmv?(fl.find(x=>x.id==S.invF)||fl[0]):myF();
+ if(!f)return h('div',{class:'card'},h('h2',{},'Inventário'),h('p',{},gmv?'Ainda não há personagens na mesa.':'Crie sua ficha na aba Ficha para usar o inventário.'));
+ const it=f.inv||[],mo=f.mo||{},n=S.nit,tot=(mo.ocre||0)+(mo.iota||0)*10+(mo.talento||0)*100+(mo.marco||0)*1000;
+ const save=a=>setF(f,{inv:a});
+ return h('div',{class:'grid g2'},h('div',{},
+  gmv&&h('div',{class:'card'},h('h2',{},'Personagem'),h('select',{onchange:e=>{S.invF=e.target.value;render()}},fl.map(x=>h('option',{value:x.id,selected:x.id==f.id},x.nome)))),
+  h('div',{class:'card'},h('h2',{},'Bolsa de moedas'),h('div',{class:'row'},MO.map(([k,l])=>h('div',{},h('label',{},l),h('input',{type:'number',min:0,'data-keep':1,value:mo[k]||0,onchange:e=>setF(f,{mo:{...mo,[k]:Math.max(0,+e.target.value||0)}})})))),
+   h('p',{class:'mu',style:'font-size:15px;margin:8px 0 0'},`Total: ${tot} ocres (sem contar os gusas)`)),
+  h('div',{class:'card'},h('h2',{},'Adicionar item'),h('label',{},'Nome'),h('input',{'data-keep':1,value:n.n,oninput:e=>n.n=e.target.value,placeholder:'Ex.: Alaúde, corda, poção…'}),
+   h('div',{class:'row'},h('div',{},h('label',{},'Quantidade'),h('input',{type:'number',min:1,'data-keep':1,value:n.q,oninput:e=>n.q=e.target.value}))),
+   h('label',{},'Descrição (opcional)'),h('textarea',{rows:2,'data-keep':1,oninput:e=>n.d=e.target.value},n.d),
+   h('div',{style:'margin-top:12px'},h('button',{class:'btn',onclick:()=>{if(!n.n.trim())return toast('Dê um nome ao item.');save([...it,{id:rid(4),n:n.n.trim(),q:Math.max(1,+n.q||1),d:n.d.trim()}]);S.nit={n:'',q:1,d:''};render()}},'Adicionar')))),
+  h('div',{class:'card'},h('h2',{},'Inventário — '+f.nome),it.length?it.map(x=>h('div',{class:'ent',style:'display:flex;gap:8px;align-items:center'},
+   h('div',{style:'flex:1'},h('b',{},x.n),x.d&&h('small',{},x.d)),h('button',{class:'mini',onclick:()=>save(it.map(y=>y.id==x.id?{...y,q:Math.max(0,y.q-1)}:y).filter(y=>y.q>0))},'−'),h('b',{style:'min-width:26px;text-align:center'},'×'+x.q),h('button',{class:'mini',onclick:()=>save(it.map(y=>y.id==x.id?{...y,q:y.q+1}:y))},'+'),
+   h('button',{class:'btn s sm',onclick:()=>save(it.filter(y=>y.id!=x.id))},'Remover'))):h('p',{class:'mu'},'Nenhum item ainda. Adicione o que o personagem carrega.')))}
+function inicio(){const L=(...a)=>h('ul',{},a.map(t=>h('li',{},t))),O=(...a)=>h('ol',{},a.map(t=>h('li',{},t))),D=(t,o,...k)=>h('details',{open:o},h('summary',{},t),k);
+ return h('div',{},h('div',{class:'card'},h('h2',{},'Bem-vindo à Mesa de Canção & Nome'),h('p',{},'Este site organiza a sessão: fichas, dados, vida e foco, combate, inventário e anotações. Tudo o que acontece aparece para a mesa inteira, em tempo real. Você não precisa baixar nada.'),
+  h('p',{class:'mu',style:'font-size:15px;margin:0'},'Dica: toque nos títulos abaixo para abrir cada explicação.')),
+ h('div',{class:'card'},h('h2',{},'Guia rápido'),
+  D('1. Sou jogador: por onde começar',true,O('Peça o **código da mesa** ao Cronista e entre pela tela inicial com seu nome.'.replace(/\*\*/g,''),'Abra a aba **Ficha** e toque em **Criar ficha**, dando um nome ao personagem.'.replace(/\*\*/g,''),'Distribua **10 pontos** entre os 5 atributos (mínimo 1, máximo 5) com os botões + e −.'.replace(/\*\*/g,''),'Escolha as **habilidades** (12 pontos): Adepto custa 2, Especialista 4 e Mestre 6.'.replace(/\*\*/g,''),'Escolha escudo e armadura em **Equipamento e notas** e, se quiser, coloque um ícone.','Combine suas vantagens e desvantagens com o Cronista e escreva nos campos da ficha.')),
+  D('2. Como rolar dados',false,h('p',{},'Na aba Mesa, escolha um atributo e uma habilidade e toque em Rolar. Quanto maior o nível da habilidade, mais dados de 12 lados são rolados (Adepto 2d12, Especialista 3d12, Mestre 4d12), mas os dados não se somam: conta só um deles.'),L('Se algum dado tirar 12, é ele que conta.','Sem 12, se algum tirar 1, o 1 é que conta (falha crítica).','Sem críticos, conta o maior dado.','Depois soma-se o atributo e o modificador que o Cronista pedir.'),h('p',{},'Se o Cronista informar a DT, o site já diz se foi sucesso, sucesso parcial ou falha. Tudo vai para o Registro da Mesa.')),
+  D('3. Vida, Foco e Insanidade',false,h('p',{},'As barras de Vida (vermelha) e Foco (azul) aparecem na Ficha, em Jogadores e em Combate. Use + e − para ajustar a sua. Se o Foco chegar a 0, o personagem entra em Insanidade, e o Cronista conta os turnos. Descansar (Noite ou Pausa) recupera Foco.'),h('p',{},'Na Ficha, o cartão "Vida e Foco máximos" serve para vantagens e desvantagens que mudem seus máximos. Quando o máximo sobe, o valor atual sobe junto.')),
+  D('4. Combate',false,L('O Cronista rola a iniciativa de todos; a lista mostra a ordem e de quem é a vez.','Na sua vez, vá na aba Combate: escolha arma e atributo e toque em Atacar.','Quando for atacado, use Esquivar, Defender ou Contra-atacar. O resultado vai para o registro.','O Cronista resolve o dano e a Vida muda sozinha.')),
+  D('5. Itens e anotações',false,L('**Itens**: bolsa de moedas e inventário do personagem, com quantidade e descrição.'.replace(/\*\*/g,''),'**Notas**: um bloco só seu para anotar nomes, pistas e pendências durante a sessão. Salva sozinho.'.replace(/\*\*/g,''))),
+  D('6. Sou Cronista',false,O('Na tela inicial, crie a mesa e passe o **código** aos jogadores.'.replace(/\*\*/g,''),'Em Jogadores você vê e ajusta Vida, Foco, máximos e turnos de Insanidade de todos.','Em Combate, rode a iniciativa, cadastre inimigos e resolva ataques.','Em Sessões, marque as próximas sessões.','Use Exportar para guardar uma cópia da mesa e Importar para restaurar.')),
+  D('7. Dúvidas comuns',false,L('Nada aparece? Confira o código da mesa e a internet.','Mudou de aparelho? Entre de novo com o mesmo código; a ficha está salva na mesa.','Errou um valor? Use os botões + e − ou peça ao Cronista.','O site salva tudo sozinho; não existe botão Salvar.'))),
+ h('div',{class:'card'},h('h2',{},'O que cada aba faz'),h('table',{style:'width:100%;border-collapse:collapse'},[['Início','Este guia'],['Mesa','Rolar dados e ver o registro da sessão'],['Ficha','Atributos, habilidades, runas, máximos e equipamento'],['Itens','Moedas e inventário do personagem'],['Notas','Suas anotações pessoais'],['Jogadores','Vida e Foco de todos'],['Combate','Iniciativa, ataque e defesa'],['Sessões','Datas e notas das próximas sessões']].map(([a,b])=>h('tr',{},h('td',{style:'padding:5px 8px 5px 0;color:var(--g2);font-family:Cinzel,serif;white-space:nowrap'},a),h('td',{style:'padding:5px 0'},b))))))}
+function app(){const T=[['inicio','Início'],['mesa','Mesa'],['ficha','Ficha'],['itens','Itens'],['notas','Notas'],['jog','Jogadores'],['cb','Combate'],['ses','Sessões']];
+ const V={inicio,mesa:()=>h('div',{class:'grid g2'},rolador(),registro()),ficha,itens:inventario,notas,jog:()=>h('div',{class:'grid g3'},S.fichas.length?S.fichas.map(cartao):h('p',{class:'mu'},'Ainda não há personagens na mesa.')),cb:()=>gm()?combateGM():combateP(),ses:sessoes},body=(V[S.tab]||V.mesa)();
  return h('div',{},h('header',{},h('h1',{},S.mesa.nome),h('span',{class:'tag'},gm()?'CRONISTA':'JOGADOR'),h('span',{class:'tag',title:'Código da mesa'},'MESA '+S.code),h('span',{class:'tag m'},DB?'SINCRONIZADO':'LOCAL'),gm()&&h('button',{class:'btn s sm',onclick:expo},'Exportar'),gm()&&h('button',{class:'btn s sm',onclick:impo},'Importar'),h('button',{class:'btn s sm',onclick:sair},'Sair')),
   h('nav',{},T.map(([k,n])=>h('button',{class:S.tab==k?'on':'',onclick:()=>{S.tab=k;render()}},n))),h('main',{},body))}
-function render(){const y=scrollY,a=document.activeElement,keep=a&&(a.tagName=='INPUT'||a.tagName=='TEXTAREA');if(keep&&a.dataset&&0)return;
+function render(){const y=scrollY,a=document.activeElement,keep=a&&(a.tagName=='INPUT'||a.tagName=='TEXTAREA');if(keep&&a.dataset&&a.dataset.keep)return;
  const r=$('#app');r.replaceChildren(S.code&&S.mesa?app():S.code?h('main',{},h('p',{class:'mu'},'Conectando à mesa…')):entrada());scrollTo(0,y)}
 if(!cfgOk)document.getElementById('app').append(h('main',{},h('div',{class:'card'},h('h2',{},'Falta configurar o Firebase'),h('p',{},'Abra o arquivo firebase-config.js e cole os dados do seu projeto Firebase (veja o passo a passo no README).'))));else try{const s0=JSON.parse(localStorage.cn_s||'null');if(s0&&s0.code){S.nome=s0.nome;enter(s0.code)}else render()}catch(e){render()}
 </script></body></html>
